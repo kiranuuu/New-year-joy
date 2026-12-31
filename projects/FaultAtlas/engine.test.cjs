@@ -1,0 +1,6 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const F=require('./engine.js');const d=F.demo(),entries=F.parse(d.text);
+test('synthetic incident identifies impacted services and trace leads',()=>{const r=F.analyze(entries,d.cutoff);assert.deepEqual(r.alerts.map(a=>a.service),['inventory','checkout']);assert.equal(r.leads.length,4);assert.ok(r.leads.every(l=>l.firstError.service==='inventory'))});
+test('healthy monitoring period gives no alerts',()=>{const clean=entries.filter(x=>x.t<Date.parse('2026-01-01T10:07:00Z'));assert.equal(F.analyze(clean,d.cutoff).alerts.length,0)});
+test('thin or insufficient baseline windows are not scored',()=>{const early=F.analyze(entries,'2026-01-01T10:02:00Z');assert.equal(early.alerts.length,0);assert.ok(early.profiles.every(p=>p.status==='Insufficient baseline'));const thin=F.analyze(entries.filter(x=>x.t%60000<1000),d.cutoff);assert.ok(thin.thinWindows>0);assert.equal(thin.alerts.length,0)});
+test('invalid log reports its line number',()=>assert.throws(()=>F.parse('{"ts":"bad"}'),/Line 1:/));
+test('reordering input does not change alerts',()=>assert.deepEqual(F.analyze(entries.slice().reverse(),d.cutoff).alerts,F.analyze(entries,d.cutoff).alerts));
